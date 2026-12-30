@@ -1,0 +1,12 @@
+{
+  "name": "beanstalk",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "offline": "node tools/offline.mjs",
+    "start": "node tools/serve.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

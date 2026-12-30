@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Tiny Toon Adventures • Buster and the Beanstalk</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box }
+  html,body { margin:0; width:100%; height:100%; background:#000; overflow:hidden; }
+  body { display:grid; place-items:center; color:white; font:16px Arial,sans-serif; user-select:none; -webkit-user-select:none; }
+  canvas { width:min(100vw,133.333333vh); height:min(75vw,100vh); width:min(100vw,133.333333dvh); height:min(75vw,100dvh); touch-action:none; image-rendering:pixelated; }
+  button { cursor:pointer; font:inherit; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  #launcher { background:#c0c0c0; padding:6px 6px 12px; border:2px outset white; display:grid; justify-items:center; gap:12px; }
+  #launcher img { width:min(82vw,55vh,460px); width:min(82vw,55dvh,460px); height:auto; image-rendering:pixelated; display:block; outline:1px solid #808080; }
+  #launcher span { color:black; min-width:38%; display:block; padding:6px 24px; background:#c0c0c0; border:2px outset #eee; box-shadow:1px 1px #000; }
+  #launcher:active span { border-style:inset; box-shadow:none; }
+  #launcher:focus-visible span { outline:1px dotted black; outline-offset:-5px; }
+  #launcher:disabled { cursor:wait; }
+  [hidden] { display:none !important; }
+  #error { position:fixed; bottom:1rem; padding:.6rem 1rem; background:#151515; max-width:94%; }
+</style>
+</head>
+<body>
+<button id="launcher" disabled aria-label="Play Buster and the Beanstalk">
+  <img src="game/cover.bmp" alt="Tiny Toon Adventures • Buster and the Beanstalk" draggable="false">
+  <span>Loading…</span>
+</button>
+<canvas width="640" height="480" hidden aria-label="Buster and the Beanstalk"></canvas>
+<div id="error" role="alert" hidden></div>
+<script>
+  async function boot() {
+    if(location.protocol!=='file:') return import('./src/browser.mjs');
+    await new Promise((resolve,reject)=>{
+      const tag=document.createElement('script');
+      tag.src='local/start.js';
+      tag.onload=resolve;
+      tag.onerror=reject;
+      document.head.append(tag);
+    });
+    return window.startBeanstalk();
+  }
+  boot().catch(error=>{
+    console.error(error);
+    document.querySelector('#error').hidden=false;
+    document.querySelector('#error').textContent='Could not load game data. Run npm start in the project folder and open the local address.';
+  });
+</script>
+</body>
+</html>
