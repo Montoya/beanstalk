@@ -9,32 +9,42 @@ back to the game's coordinates.
 ## Play
 
 Use `npm start` and open [the local game](http://127.0.0.1:8196/).
-Choose **Play** to enable sound. To open `index.html` directly from a
-file manager, first run `npm run offline`. Keep `local/` and
-`game/cover.png` alongside the page in that case.
+Choose **Play** to begin. If you've played before, **Continue** resumes
+the latest autosave and **New Game** starts over after confirmation.
+**Load Game** appears whenever you have a manual save. To open
+`index.html` directly from a file manager, first run `npm run offline`.
+Keep `local/`, `favicon.ico` and `game/cover.png` alongside the page.
 
-Click or tap to interact. During play, click or tap the lower-left
-corner to open Options, or the speaker to hear a clue again.
-Use Save and Load for the original 12
-manual slots. Quit returns to the launcher. Saves use browser storage
-and are specific to the browser and address. If storage is unavailable,
-they last only for the current game session.
+Click or tap to interact. The hidden lower-left corner opens the original
+Options screen. Click the speaker to hear the clue again. The menu bar
+pauses play while open. **File** gives you access to the 12 manual slots.
+**View → Enter Fullscreen** hides the bar. Press **Escape** to exit
+fullscreen. The original corner shortcut still works in fullscreen.
+
+The game autosaves separately when you enter a playable room or solve a
+clue. Continue restores the room and repeats the current clue, or starts
+the key sequence after a third answer. Completing the story clears the
+autosave when the credits start. Manual saves remain available.
+
+Saves stay in this browser profile and are specific to the protocol, host
+and port. HTTP and HTTPS have separate saves. If browser storage is
+unavailable, saves last until the page closes or reloads.
 
 ## GitHub Pages
 
 In the repository's **Settings → Pages**, set **Build and deployment →
 Source** to **GitHub Actions** once. Commit the exported assets under
-`game/` together with `index.html`, `src/`, the workflow and the tests.
+`game/` together with `index.html`, `favicon.ico`, `og-image.png`, `src/`, the workflow and the tests.
 
 On every push to `main`, [the Pages workflow](.github/workflows/pages.yml)
 runs `npm test`, including the asset checks and a playthrough from startup
-through the credits. If the tests pass, it publishes `index.html`, the
-browser modules in `src/` and the runtime files in `game/`. Relative URLs
+through the credits. If the tests pass, it publishes the page, favicon,
+1200 × 630 link preview, browser modules and runtime files. Relative URLs
 keep the game playable under the repository subdirectory.
 
 Deployment uses the committed web files directly. Neither GitHub Actions
 nor players need the original disc, FFmpeg, OxiPNG or the offline copy.
-Git excludes `*.img`, `*.iso`, `local/`, `game/preview.png` and
+Git excludes `*.img`, `*.iso`, `local/`, `generated_images/`, `game/preview.png` and
 `game/symbols.json`.
 
 ## Web assets

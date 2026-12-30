@@ -91,7 +91,7 @@ function playthrough(reload) {
   click(4, 190, 440);
   click(3, 590, 410);
   click(11, 80, 146, 1200);
-  // Immediate reloads interrupt the success cues and spoken clues.
+  // Immediate reloads interrupt the success cues. Continue replays the clue.
   if (!reload) assert.deepEqual(rewards, [71060, 41061, 111062]);
 
   // Second key. An incorrect kitchen guess must leave clue six active.
@@ -101,11 +101,9 @@ function playthrough(reload) {
   click(5, 243, 441);
   click(11, 36, 110, 360);
   click(11, 162, 287, 180);
+  assert.deepEqual(clues, [434039, 414021, 464030, 424010, 464014, 454093]);
   if (reload) assert.equal(restarts, 5);
-  else {
-    assert.deepEqual(clues, [434039, 414021, 464030, 424010, 464014, 454093]);
-    assert.equal(rewards.length, 5);
-  }
+  else assert.equal(rewards.length, 5);
   click(11, 77, 138, 1310);
   if (!reload) assert.deepEqual(rewards.slice(3), [51063, 111064, 111065]);
 
@@ -115,12 +113,12 @@ function playthrough(reload) {
   click(7, 177, 272, 350);
   click(7, 595, 362, 630);
   click(7, 308, 317, 2600);
+  assert.deepEqual(clues.slice(6), [434035, 434047, 434095]);
   if (reload) {
     assert.equal(restarts, 9);
     assert.equal(values.has('beanstalk.autosave'), false);
     assert.equal([...values.keys()].some(key => key.startsWith('beanstalk.Game')), false);
   } else {
-    assert.deepEqual(clues.slice(6), [434035, 434047, 434095]);
     assert.deepEqual(rewards.slice(6), [71066, 71067, 71068]);
   }
 

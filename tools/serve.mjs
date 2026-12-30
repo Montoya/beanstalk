@@ -10,7 +10,7 @@ createServer((req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   const file=path==='/'?'index.html':path.slice(1);
   // Serve only the static game. The source image and Git directory stay private.
-  if(!/^(index\.html|favicon\.ico|src\/[\w-]+\.mjs|game\/(?:[\w-]+\/)*[\w-]+\.(?:mjs|json|png|ogg))$/.test(file) ||
+  if(!/^(index\.html|favicon\.ico|og-image\.png|src\/[\w-]+\.mjs|game\/(?:[\w-]+\/)*[\w-]+\.(?:mjs|json|png|ogg))$/.test(file) ||
       !existsSync(file)) {
     res.writeHead(404).end();
     return;
