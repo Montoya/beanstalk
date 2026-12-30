@@ -1,10 +1,21 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { readDisc, mapPE, link } from './disc.mjs';
 import { lift } from './lift.mjs';
 import { creditsTrack } from './cdaudio.mjs';
 
 const path = process.argv[2] || 'TinyToon.img';
 const {engine,script,archive,cover} = readDisc(path);
+// Host callbacks refer to absolute method addresses in this release.
+// Check both images before replacing an existing, playable build.
+for (const [name,bytes,expected] of [
+  ['ENGINE.EXE',engine,'84a6aa13979f885f85003d0c39617b85d763a1eb4776dbe70d3dad7dedf137ad'],
+  ['TINYTOON.DLL',script,'631ff82e993810389e65fa94d97c211d4c9ac5f388e19763aa21fad4f297ecfa']
+]) {
+  if (createHash('sha256').update(bytes).digest('hex') !== expected) {
+    throw Error(name+' differs from the supported US 1.0 release. Check the disc version.');
+  }
+}
 const exe=mapPE(engine), dll=mapPE(script);
 const symbols=link(exe,dll);
 mkdirSync('game',{recursive:true});

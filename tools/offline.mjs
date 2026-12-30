@@ -9,7 +9,7 @@ for(const group of new Set(Object.values(index).map(([group])=>group))) {
   writeFileSync('local/'+group+'.js','document.currentScript.bytes="'+encoded+'";\n');
 }
 const modules=['game/blocks','src/assets','src/machine','src/audio','src/graphics',
-  'src/display','src/effects','src/sound-hooks','src/game','src/browser'];
+  'src/display','src/effects','src/sound-hooks','src/clues','src/game','src/browser'];
 const source=modules.map(name=>{
   const code=read(name+'.mjs').replace(/^import .*;$/gm,'').replace(/^export /gm,'');
   if(name!=='src/assets') return code;

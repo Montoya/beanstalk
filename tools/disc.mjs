@@ -70,7 +70,16 @@ export function mapPE(bytes) {
     for (let j=8; j<u(p+4); j+=2) {
       const r = image.readUInt16LE(p+j);
       if ((r>>>12)!==3) continue;
-      const address = u(u(p)+(r&4095));
+      const site = u(p)+(r&4095);
+      const address = u(site);
+      // Switch statements use both an indexed load of selector bytes
+      // and a jump through a pointer table. Their base addresses are data,
+      // even though they point into .text. Keep relocations in the table.
+      if (site>=start && site<end) {
+        const jumpTable = image[site-3]===0xff && image[site-2]===0x24 && (image[site-1]&0xc7)===0x85;
+        const selectors = image[site-2]===0x8a && (image[site-1]&0xc0)===0x80;
+        if (jumpTable || selectors) continue;
+      }
       if (address>=base+start && address<base+end) targets.add(address);
     }
   }

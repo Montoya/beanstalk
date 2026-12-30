@@ -18,7 +18,12 @@ export function sounds(game) {
 
   m.hook(0x4110f0, 3, self => {
     const id = m.r32(self + 4);
-    if (m.r32(self + 0x24) || !assets.get(3, id)) return;
+    if (!assets.get(3, id)) return;
+    const current = m.r32(self + 0x24);
+    if (current) {
+      m.w8(current + 0x14, 1);
+      return;
+    }
     const data = m.alloc(0x218);
     m.w32(data, 0x426138);
     m.w8(data + 0x14, 1);
@@ -54,6 +59,9 @@ export function sounds(game) {
   }
   function finish(self, data) {
     detach(data);
+    // ENGINE 409e27 releases the loaded stream after a one-shot. Keeping
+    // Loaded(0) true here would cause the ending to play its narration again.
+    if (!m.r32(data + 0x1dc) && !m.r32(data + 0x1e0)) m.w8(data + 0x14, 0);
     m.invoke(0x411740, self); // SSOUND::ProcessEnd, including chained clips
     m.w32(data + 0x180, -1);
   }
@@ -67,7 +75,7 @@ export function sounds(game) {
     if (m.r32(self + 0x10)) return;
     audio.stop(self);
     const data = m.r32(self + 0x24);
-    if (data) detach(data);
+    if (data) { detach(data); m.free(data); }
     const slots = m.r32(self + 0x18), count = m.r32(self + 0x2c);
     for (let i = 0; i < count; i++) m.w32(slots + i * 4, 0);
     m.w32(self + 0x24, 0);

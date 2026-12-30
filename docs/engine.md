@@ -142,6 +142,29 @@ callbacks are selected by `0040d2a0`.
 - `SVOLUME` stores mixer levels in units of 1/256. A negative initial level uses the current gain.
 - `SCDAUDIO` uses the minutes and seconds of the CD track length. The credits request track 2 from its beginning through the whole-second portion of the track.
 
+## Clue order, answers and hints
+
+The table at `10031410` contains 130 pairs of 32-bit integers. The
+first field is the target object ID and the second is the first spoken
+hint. There are 129 distinct targets. Object 73003 occurs twice.
+The game shuffles table indices, so both rows must stay in the table.
+
+`1001f000` initially writes the numbers 0 through 129 to the game
+object at `+9b`. It swaps two independently selected entries 1,300
+times using the inclusive random range function at `10002db0`.
+Unless a fresh shuffle was requested, it then tries to restore the
+130 bytes from the registry value `Indexes`. In either case it writes
+the resulting order back. Consuming the same random numbers matters
+even when a saved order exists.
+
+The byte at `+9a` selects an index in that order. `1001f0a0` compares
+one object ID with the target. `1001f0d0` searches four candidate IDs
+and returns the target or −1. The four methods at `1001ef50`,
+`1001ef70`, `1001efa0` and `1001efd0` select the spoken variants.
+The voice groups use sub-IDs 4001 through 4099, so the next clip after
+424099 is 434001. The tests in `test/game.test.mjs` compare these
+methods in `src/clues.mjs` against the translated DLL routines.
+
 ## Original save slots
 
 The loader and saver use 12 slots, numbered from 0. The wrappers at

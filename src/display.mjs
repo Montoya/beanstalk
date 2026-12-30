@@ -7,6 +7,12 @@ export function display(game) {
   game.palettes=new Map();
   game.palette=new Uint32Array(256).fill(0xff000000);
   const surfaces=new Map(), frames=new Map(), paths=new Map();
+  const sequences=new Map();
+  m.onFree=p=>{
+    surfaces.delete(p);
+    paths.delete(p);
+    game.palettes.delete(p);
+  };
   const layer=new Uint8Array(640*480);
   const id=p=>m.r32(p+4);
   const data=(type,p)=>assets.get(type,id(p));
@@ -81,7 +87,11 @@ export function display(game) {
   m.hook(0x413570,2,(wrapper,images,route)=>{
     const a=m.r32(wrapper+12), i=id(images);
     const steps=loadPath(route);
-    const items=steps.map(s=>assets.get(2,i,s.frame));
+    // The last frame can remain visible after its animation object is
+    // destroyed. Keep descriptors per path for the lifetime of the scene.
+    const key=i+'-'+id(route);
+    const cached=sequences.get(key);
+    const items=cached?null:steps.map(s=>assets.get(2,i,s.frame));
     const list=m.alloc(steps.length*4);
     m.w32(a+0x10,list);
     m.w32(a+0x14,steps.length);
@@ -90,6 +100,10 @@ export function display(game) {
     m.w32(a+0x3c,steps.length);
     m.w32(m.r32(route+0x18)+0x42,0);
     for(let n=0;n<steps.length;n++) {
+      if(cached) {
+        m.w32(list+n*4,cached[n]);
+        continue;
+      }
       const s=steps[n], bytes=items[n];
       const f=m.alloc(0x6c);
       m.w32(list+n*4,f);
@@ -104,6 +118,7 @@ export function display(game) {
       m.w32(f+0x64,s.y);
       frames.set(f,{id:i,steps,index:n});
     }
+    if(!cached) sequences.set(key,steps.map((_,n)=>m.r32(list+n*4)));
   });
   for(const [addr,n] of [[0x407040,1],[0x4073d0,2],[0x406d10,1],[0x4017c0,2],
     [0x40ea40,1],[0x4124e0,0],[0x412130,0],[0x411ce0,0],[0x411960,0]]) m.hook(addr,n,()=>{});
@@ -123,7 +138,7 @@ export function display(game) {
     return colorize(layer,game.palette,out);
   }
   function reset() {
-    frames.clear(); surfaces.clear(); paths.clear(); game.palettes.clear();
+    sequences.clear(); frames.clear(); surfaces.clear(); paths.clear(); game.palettes.clear();
     game.background=null;
     game.originX=game.originY=0;
   }

@@ -13,6 +13,8 @@ export class Machine {
     this.bytes.set(script);
     this.esp = 0xffff00;
     this.heap = 0x500000;
+    this.sizes = new Map();
+    this.released = new Map();
     this.fpu = [];
     this.eax=this.ecx=this.edx=this.ebx=this.esi=this.edi=this.ebp=0;
     this.c=this.o=false;
@@ -29,11 +31,28 @@ export class Machine {
     return String.fromCharCode(...this.bytes.subarray(start,this.bytes.indexOf(0,start)));
   }
   alloc(size) {
-    const p=this.heap;
-    if(size<0 || p+size>0xe00000) throw Error('Scene heap exhausted allocating '+size);
-    this.heap+=Math.max(8,(size+7)&~7);
-    this.bytes.fill(0,p,this.heap);
+    const length=Math.max(8,(size+7)&~7);
+    const p=this.released.get(length)?.pop() ?? this.heap;
+    if(size<0 || size>0x900000 || p+length>0xe00000) throw Error('Scene heap exhausted allocating '+size);
+    if(p===this.heap) this.heap+=length;
+    this.bytes.fill(0,p,p+length);
+    this.sizes.set(p,length);
     return p;
+  }
+  free(p) {
+    const length=this.sizes.get(p);
+    if(!length) return;
+    this.sizes.delete(p);
+    this.onFree?.(p);
+    if(!this.released.has(length)) this.released.set(length,[]);
+    this.released.get(length).push(p);
+  }
+  resetScene(start) {
+    // Scene resources share a lifetime. Keep the DLL globals, game object
+    // and platform state allocated before the first scene.
+    this.sizes.clear();
+    this.released.clear();
+    this.heap=start;
   }
   push(v) { this.w32(this.esp-=4,v); }
   pop() { const x=this.r32(this.esp); this.esp+=4; return x; }

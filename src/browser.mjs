@@ -3,7 +3,7 @@ import { Game } from './game.mjs';
 import { cursors } from './graphics.mjs';
 
 const [engine,script,index]=await Promise.all(['engine.bin','script.bin','assets.json'].map(fetchBytes));
-const assets=new Assets(JSON.parse(new TextDecoder().decode(index)));
+const assets=new Assets(JSON.parse(new TextDecoder().decode(index)),64*1024*1024);
 const shapes=cursors(script);
 const launch=document.querySelector('#launcher');
 const canvas=document.querySelector('canvas');
