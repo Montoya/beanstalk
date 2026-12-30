@@ -33,7 +33,7 @@ export function sounds(game) {
     m.w32(data + 0x180, -1);
     m.w32(data + 0x208, self);
     m.w32(self + 0x24, data);
-    // A web group contains every block, so all slots report ready at once.
+    // An Ogg file contains every block, so all slots report ready at once.
     const slots = m.r32(self + 0x18), count = m.r32(self + 0x2c);
     for (let i = 0; i < count; i++) m.w32(slots + i * 4, data);
   });

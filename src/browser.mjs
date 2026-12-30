@@ -1,9 +1,11 @@
-import { Assets, fetchBytes } from './assets.mjs';
+import { Assets, fetchBytes, parseJSON, unpackMemory } from './assets.mjs';
+import { decodeOpus } from './audio.mjs';
 import { Game } from './game.mjs';
 import { cursors } from './graphics.mjs';
 
-const [engine,script,index]=await Promise.all(['engine.bin','script.bin','assets.json'].map(fetchBytes));
-const assets=new Assets(JSON.parse(new TextDecoder().decode(index)),64*1024*1024);
+const [memory,manifest]=await Promise.all(['memory.json','manifest.json'].map(fetchBytes));
+const {engine,script}=unpackMemory(parseJSON(memory));
+const assets=new Assets(parseJSON(manifest),64*1024*1024,fetchBytes,decodeOpus);
 const shapes=cursors(script);
 const launch=document.querySelector('#launcher');
 const canvas=document.querySelector('canvas');
@@ -41,16 +43,16 @@ function syncClock() {
 document.addEventListener('visibilitychange',syncClock);
 
 // Resource waits suspend the translated method at the CD read. No input,
-// animation ticks or audio samples should elapse while a group is fetched.
-async function resume(call,group) {
+// animation ticks or audio samples should elapse while a file is fetched.
+async function resume(call,file) {
   loading=true;
   syncClock();
   canvas.style.cursor='wait';
   try {
     do {
-      await assets.load(group);
-      group=call.next().value;
-    } while(group!==undefined);
+      await assets.load(file);
+      file=call.next().value;
+    } while(file!==undefined);
     loading=false;
     syncClock();
     paint();
@@ -107,7 +109,7 @@ canvas.addEventListener('pointermove',pointer);
 canvas.addEventListener('pointerdown',pointer);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
-await assets.load(80);
+await Promise.all([...assets.entrance(0)].map(file=>assets.load(file)));
 launch.querySelector('span').textContent='Play';
 launch.disabled=false;
 launch.addEventListener('click',()=>{

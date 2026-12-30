@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
+    "optimize:png": "node tools/optimize-png.mjs",
     "offline": "node tools/offline.mjs",
     "start": "node tools/serve.mjs",
     "test": "node --test test/*.test.mjs"

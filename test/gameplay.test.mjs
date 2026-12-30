@@ -2,20 +2,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Assets } from '../src/assets.mjs';
 import { Game } from '../src/game.mjs';
-import { loadGame } from './helpers.mjs';
+import { loadGame, readAsset } from './helpers.mjs';
 
 test('play from startup through nine clues, all three keys, credits and Quit', () => {
   const source = loadGame();
-  const assets = new Assets(source.assets.index, 64 * 1024 * 1024);
+  const assets = new Assets(source.manifest, 64 * 1024 * 1024);
   const game = new Game({ ...source, assets, seed: 51735 });
   const screen = new Uint32Array(640 * 480);
   const scenes = [], clues = [], rewards = [];
 
-  // Feed groups only on demand, including reads partway through a tick.
+  // Feed files only on demand, including reads partway through a tick.
   function run(action) {
-    for (const id of action) {
-      assert.ok(source.assets.groups.has(id), 'unexpected asset request ' + id);
-      assets.groups.set(id, source.assets.groups.get(id));
+    for (const file of action) {
+      assets.files.set(file, readAsset(file));
     }
   }
 

@@ -24,14 +24,25 @@
 </head>
 <body>
 <button id="launcher" disabled aria-label="Play Buster and the Beanstalk">
-  <img src="game/cover.bmp" alt="Tiny Toon Adventures • Buster and the Beanstalk" draggable="false">
+  <img src="game/cover.png" alt="Tiny Toon Adventures • Buster and the Beanstalk" draggable="false">
   <span>Loading…</span>
 </button>
 <canvas width="640" height="480" hidden aria-label="Buster and the Beanstalk"></canvas>
 <div id="error" role="alert" hidden></div>
 <script>
   async function boot() {
-    if(location.protocol!=='file:') return import('./src/browser.mjs');
+    if(location.protocol!=='file:') {
+      // Start the larger dependencies in parallel with the module graph.
+      for(const href of ['game/blocks.mjs','game/memory.json','game/manifest.json']) {
+        const link=document.createElement('link');
+        link.href=href;
+        link.crossOrigin='anonymous';
+        if(href.endsWith('.mjs')) link.rel='modulepreload';
+        else { link.rel='preload'; link.as='fetch'; }
+        document.head.append(link);
+      }
+      return import('./src/browser.mjs');
+    }
     await new Promise((resolve,reject)=>{
       const tag=document.createElement('script');
       tag.src='local/start.js';
@@ -44,7 +55,9 @@
   boot().catch(error=>{
     console.error(error);
     document.querySelector('#error').hidden=false;
-    document.querySelector('#error').textContent='Could not load game data. Run npm start in the project folder and open the local address.';
+    document.querySelector('#error').textContent=location.protocol==='file:'
+      ? 'Run npm run offline in the project folder, then reopen this file.'
+      : 'Could not load game data. '+(error.message || 'Reload the page to try again.');
   });
 </script>
 </body>

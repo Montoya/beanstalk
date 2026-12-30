@@ -2,15 +2,15 @@ import {createServer} from 'node:http';
 import {createReadStream,existsSync,statSync} from 'node:fs';
 import {extname} from 'node:path';
 
-if (!existsSync('game/assets.json')) await import('./build.mjs');
+if (!existsSync('game/manifest.json')) await import('./build.mjs');
 const types={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8',
-  '.json':'application/json','.bmp':'image/bmp','.bin':'application/octet-stream'};
+  '.json':'application/json','.png':'image/png','.ogg':'audio/ogg'};
 const port=Number(process.env.PORT || 8196);
 createServer((req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   const file=path==='/'?'index.html':path.slice(1);
   // Serve only the static game. The source image and Git directory stay private.
-  if(!/^(index\.html|(?:game|src)\/[\w-]+\.(?:mjs|json|bmp|bin))$/.test(file) ||
+  if(!/^(index\.html|src\/[\w-]+\.mjs|game\/(?:[\w-]+\/)*[\w-]+\.(?:mjs|json|png|ogg))$/.test(file) ||
       !existsSync(file)) {
     res.writeHead(404).end();
     return;

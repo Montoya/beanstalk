@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { loadGame } from './helpers.mjs';
 import { test } from 'node:test';
 import { blocks } from '../game/blocks.mjs';
 import { Machine } from '../src/machine.mjs';
 import { effects } from '../src/effects.mjs';
 
 function setup() {
-  const read = name => readFileSync(new URL('../game/' + name, import.meta.url));
-  const m = new Machine(blocks, read('engine.bin'), read('script.bin'));
+  const {engine,script} = loadGame();
+  const m = new Machine(blocks, engine, script);
   m.hook(0x41818f, 1, (_, size) => m.alloc(size), true);
   m.hook(0x417d4d, 1, () => {}, true);
   const cd = [], levels = [];

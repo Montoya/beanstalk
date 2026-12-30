@@ -1,10 +1,11 @@
 // Exercise the actual web entry point against a deterministic clock, canvas
 // and resource reader. No server, browser profile, or persistent saves needed.
 import { test } from 'node:test';
+import { TestDecoder } from './ogg.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { setImmediate as nextTask } from 'node:timers/promises';
+import { setTimeout as wait } from 'node:timers/promises';
 
 for (const offline of [false,true]) test(offline?'local script build':'HTTP build', {
   skip:offline && !existsSync('local/start.js')
@@ -24,16 +25,17 @@ for (const offline of [false,true]) test(offline?'local script build':'HTTP buil
     hidden:false,addEventListener(){},createElement:type=>type==='canvas'?canvas:{remove(){}},
     querySelector:name=>({'#launcher':button,canvas,'#error':error})[name],
     head:{append(tag) {
-      requests.push(tag.src.split('/').pop().split('.')[0]);
+      requests.push(tag.src.slice('local/'.length,-3));
       runInNewContext(readFileSync(tag.src,'utf8'),{document:{currentScript:tag}});
       tag.onload();
     }}
   };
   const env={
-    document:doc, window:{}, console, performance:{now:()=>now},TextDecoder,atob,
+    OfflineAudioContext:TestDecoder,
+    document:doc, window:{}, console, performance:{now:()=>now},TextDecoder,atob,Blob,DecompressionStream,
     requestAnimationFrame:fn=>{raf=fn;},
     fetch:async url=>{
-      requests.push(url.pathname.split('/').pop().split('.')[0]);
+      requests.push(url.pathname.split('/game/').pop());
       return {ok:true,arrayBuffer:()=>new Uint8Array(readFileSync(url)).buffer};
     }
   };
@@ -45,7 +47,8 @@ for (const offline of [false,true]) test(offline?'local script build':'HTTP buil
     await import('../src/browser.mjs');
   }
   assert.equal(button.disabled,false);
-  assert.equal(requests.includes('3'),false);
+  assert.deepEqual(requests.filter(file=>file.startsWith('scenes/')).sort(),
+    ['scenes/80/audio/804001.ogg','scenes/80/background.png']);
   handlers.click();
   async function advance(ticks) {
     for(let i=0;i<ticks;i++) {
@@ -53,7 +56,9 @@ for (const offline of [false,true]) test(offline?'local script build':'HTTP buil
       const update=raf;
       raf=null;
       update(now);
-      if(!raf) await nextTask();
+      // PNG inflation runs via asynchronous browser streams.
+      const deadline=Date.now()+5000;
+      while(!raf && error.hidden && Date.now()<deadline) await wait(1);
       assert.ok(error.hidden,error.textContent);
       assert.ok(raf);
     }
@@ -72,14 +77,14 @@ for (const offline of [false,true]) test(offline?'local script build':'HTTP buil
     press(330,225,'mouse');
     await advance(60);
   }
-  assert.ok(requests.includes('3'));
-  assert.ok(!requests.includes('11'));
+  assert.ok(requests.includes('scenes/03/background.png'));
+  assert.ok(!requests.includes('scenes/11/background.png'));
   await advance(170);
   box={left:0,top:275.75,width:390,height:292.5};
   press(14,462,'touch');
   await advance(80);
-  assert.ok(requests.includes('99'),'Tap in the lower left opens Options');
+  assert.ok(requests.includes('scenes/99/background.png'),'Tap in the lower left opens Options');
   press(236,261,'touch');
   await advance(80);
-  assert.ok(requests.includes('96'),'Second tap opens Save Game');
+  assert.ok(requests.includes('scenes/96/background.png'),'Second tap opens Save Game');
 });

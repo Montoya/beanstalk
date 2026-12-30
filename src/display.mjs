@@ -1,4 +1,4 @@
-import { bitmap, blit, path, drawFrame, palette, colorize } from './graphics.mjs';
+import { blit, drawFrame, colorize } from './graphics.mjs';
 
 // Host-side replacements for TerraGlyph's asynchronous CD reads and WinG
 // invalidation. The translated engine retains its frame queues and Z order.
@@ -24,7 +24,7 @@ export function display(game) {
   }
   function loadPalette(p) {
     if(!game.palettes.has(p)) {
-      game.palettes.set(p,palette(data(1,p)));
+      game.palettes.set(p,data(1,p));
       ready(p);
     }
     return game.palettes.get(p);
@@ -48,7 +48,7 @@ export function display(game) {
   m.hook(0x411d90,1,p=>{ game.palette.set(loadPalette(p)); });
   function background(p) {
     if(!surfaces.has(p)) {
-      surfaces.set(p,bitmap(data(2,p)));
+      surfaces.set(p,data(2,p));
       ready(p);
     }
     return surfaces.get(p);
@@ -70,11 +70,10 @@ export function display(game) {
   });
   function loadPath(p) {
     if(!paths.has(p)) {
-      const bytes=data(4,p);
-      const steps=path(bytes);
+      const {steps,format,speed}=data(4,p);
       const r=ready(p);
-      m.w8(r+0x32,bytes[2]);
-      m.w16(r+0x33,bytes[3]|bytes[4]<<8);
+      m.w8(r+0x32,format);
+      m.w16(r+0x33,speed);
       m.w32(r+0x46,steps.length);
       paths.set(p,steps);
     }
@@ -104,15 +103,15 @@ export function display(game) {
         m.w32(list+n*4,cached[n]);
         continue;
       }
-      const s=steps[n], bytes=items[n];
+      const s=steps[n], frame=items[n];
       const f=m.alloc(0x6c);
       m.w32(list+n*4,f);
       m.w8(f+0x14,1);
       m.w32(f+0x18,f);
       m.w16(f+0x21,s.frame);
       m.w8(f+0x34,s.mode);
-      m.w32(f+0x41,bytes[1]|bytes[2]<<8);
-      m.w32(f+0x45,bytes[3]|bytes[4]<<8);
+      m.w32(f+0x41,frame.width);
+      m.w32(f+0x45,frame.height);
       m.w8(f+0x49,1);
       m.w32(f+0x60,s.x);
       m.w32(f+0x64,s.y);

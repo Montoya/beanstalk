@@ -1,4 +1,4 @@
-import { NeedGroup } from './assets.mjs';
+import { NeedAsset } from './assets.mjs';
 // The translated methods share an address space and retain the original
 // thiscall ABI. The DLL maps to the low 256 KiB and the EXE stays at 4 MiB.
 const mask = 0xffffff;
@@ -70,7 +70,7 @@ export class Machine {
   invoke(...args) {
     const call=this.run(...args);
     const r=call.next();
-    if (!r.done) { call.return(); throw new NeedGroup(r.value); }
+    if (!r.done) { call.return(); throw new NeedAsset(r.value); }
     return r.value;
   }
   *run(p,self=0,...args) {
@@ -88,8 +88,8 @@ export class Machine {
         if(!fn) throw Error('Unknown routine '+hex(p));
         try { p=fn(this); }
         catch (e) {
-          if (!(e instanceof NeedGroup)) throw e;
-          yield e.group;
+          if (!(e instanceof NeedAsset)) throw e;
+          yield e.file;
         }
       }
       return this.eax;

@@ -72,7 +72,7 @@ export class Game {
     this.scene=scene;
     if(scene===-100) { this.ended=true; return; }
     m.resetScene(this.sceneBase);
-    this.assets.beginScene();
+    this.assets.beginScene(scene);
     this.wrapper=yield* m.run(m.r32(0x428c04),0,scene);
     this.inner=m.r32(this.wrapper+16);
     m.w32(0x4299ac,this.inner);

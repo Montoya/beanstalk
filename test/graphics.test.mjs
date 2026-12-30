@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { loadGame } from './helpers.mjs';
-import { bitmap, blit, colorize, cursorImage, drawFrame, palette, path } from '../src/graphics.mjs';
+import { blit, colorize, cursorImage, drawFrame } from '../src/graphics.mjs';
 
 const { assets, script } = loadGame();
 
@@ -11,21 +11,21 @@ test('every US 1.0 bitmap decodes and every path addresses valid sprite frames',
   for (const key of Object.keys(assets.index)) {
     const [type, id] = key.split('-').map(Number);
     if (type === 1) {
-      assert.equal(palette(assets.get(type, id)).length, 256);
+      assert.equal(assets.get(type, id).length, 256);
       counts.palettes++;
     } else if (type === 2) {
       for (let i = 0; i < assets.count(type, id); i++) {
-        const frame = bitmap(assets.get(type, id, i));
+        const frame = assets.get(type, id, i);
         assert.equal(frame.pixels.length, frame.width * frame.height);
         if (frame.transparent) counts.sprites++;
         else counts.backgrounds++;
       }
     } else if (type === 4) {
-      const steps = path(assets.get(type, id));
+      const steps = assets.get(type, id).steps;
       counts.paths++;
       counts.steps += steps.length;
       assert.equal(steps.length, assets.count(2, id));
-      for (const {frame, mode} of steps) assert.equal(assets.get(2, id, frame)[0], mode);
+      for (const {frame, mode} of steps) assert.equal(assets.get(2, id, frame).mode, mode);
     }
   }
   assert.deepEqual(counts, { backgrounds: 35, sprites: 32203, paths: 503, steps: 32203, palettes: 35 });
@@ -42,16 +42,16 @@ test('composited title, projector pan, and two delta formats match inspected fra
   for (const [scene, id, index, x, digest] of cases) {
     const background = scene * 10000 + 1;
     const target = new Uint8Array(640 * 480);
-    blit(target, bitmap(assets.get(2, background)), -x);
-    if (id) drawFrame(target, assets, id, path(assets.get(4, id)), index, x);
-    const rgba = colorize(target, palette(assets.get(1, background)), new Uint32Array(target.length));
+    blit(target, assets.get(2, background), -x);
+    if (id) drawFrame(target, assets, id, assets.get(4, id).steps, index, x);
+    const rgba = colorize(target, assets.get(1, background), new Uint32Array(target.length));
     assert.equal(createHash('sha256').update(rgba).digest('hex'), digest);
   }
 });
 
 test('seeking forward and backward across keyframes gives the same deltas as playback', () => {
   const id = 343001;
-  const steps = path(assets.get(4, id));
+  const steps = assets.get(4, id).steps;
   const render = (sequence, index) => {
     const target = new Uint8Array(640 * 480);
     drawFrame(target, assets, id, sequence, index);

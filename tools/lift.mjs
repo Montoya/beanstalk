@@ -190,5 +190,7 @@ export function lift(modules,symbols) {
   }
   lines.push('};','');
   console.log(instructions.size,'instructions and',blocks.size,'basic blocks');
-  return lines.join('\n');
+  // Give the exporter the decoded instruction boundaries. Jump tables and
+  // literal data between instructions still belong to the runtime image.
+  return {source:lines.join('\n'), instructions};
 }
