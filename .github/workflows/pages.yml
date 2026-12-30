@@ -29,7 +29,7 @@ jobs:
       - name: Collect static game files
         run: |
           mkdir -p _site/src _site/game
-          cp index.html _site/
+          cp index.html favicon.ico _site/
           cp src/*.mjs _site/src/
           cp game/{blocks.mjs,cover.png,manifest.json,memory.json} _site/game/
           cp -R game/{clues,music,scenes} _site/game/

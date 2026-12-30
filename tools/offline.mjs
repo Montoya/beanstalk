@@ -13,7 +13,7 @@ for(const src of new Set(Object.values(index).map(entry=>entry.src))) {
   writeFileSync(file,'document.currentScript.bytes="'+encoded+'";\n');
 }
 const modules=['game/blocks','src/sheets','src/assets','src/machine','src/audio','src/graphics',
-  'src/display','src/effects','src/sound-hooks','src/clues','src/game','src/browser'];
+  'src/display','src/effects','src/sound-hooks','src/clues','src/progress','src/game','src/menu','src/browser'];
 const source=modules.map(name=>{
   const code=read(name+'.mjs').replace(/^import .*;$/gm,'').replace(/^export /gm,'');
   if(name!=='src/assets') return code;

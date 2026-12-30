@@ -17,22 +17,33 @@ for (const offline of [false,true]) test(offline?'local script build':'HTTP buil
     putImageData:img=>{ if(img.data.length===640*480*4) lastFrame=img.data; },
     fillRect(){}
   };
-  const button={disabled:true,querySelector:()=>button,addEventListener:(id,cb)=>handlers[id]=cb};
-  const canvas={style:{},getContext:()=>context,toDataURL:()=>'',getBoundingClientRect:()=>box,
+  function element() {
+    return {focus(){},setAttribute(k,v){this[k]=v;},addEventListener(k,fn){this[k]=fn;}};
+  }
+  const play=element(), load=element(), fresh=element(), stage=element(), launcher=element();
+  const exit={dataset:{command:'exit'}}, save={dataset:{command:'96'}}, sound={...element(),dataset:{command:'sound'}};
+  const bar={querySelectorAll:sel=>sel==='[data-command]'?[exit,save,sound]:[]};
+  const canvas={style:{},focus(){},getContext:()=>context,toDataURL:()=>'',getBoundingClientRect:()=>box,
     addEventListener:(id,cb)=>handlers[id]=cb};
   const error={hidden:true};
+  const elements={'#launcher':launcher,'#stage':stage,'#play':play,'#new':fresh,'#load':load,
+    '#confirm':element(),'#menubar':bar,'#save-status':element(),'#storage-notice':element(),
+    '[data-command="sound"]':sound,canvas,'#error':error};
   const doc={
     hidden:false,addEventListener(){},createElement:type=>type==='canvas'?canvas:{remove(){}},
-    querySelector:name=>({'#launcher':button,canvas,'#error':error})[name],
+    querySelector:name=>elements[name],
     head:{append(tag) {
       requests.push(tag.src.slice('local/'.length,-3));
       runInNewContext(readFileSync(tag.src,'utf8'),{document:{currentScript:tag}});
       tag.onload();
     }}
   };
+  const saved=new Map();
   const env={
     OfflineAudioContext:TestDecoder,
-    document:doc, window:{}, console, performance:{now:()=>now},TextDecoder,atob,Blob,DecompressionStream,
+    document:doc, window:{addEventListener(){}}, console, performance:{now:()=>now},TextDecoder,atob,Blob,DecompressionStream,
+    setTimeout(){}, clearTimeout(){},
+    localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)},
     requestAnimationFrame:fn=>{raf=fn;},
     fetch:async url=>{
       requests.push(url.pathname.split('/game/').pop());
@@ -46,10 +57,12 @@ for (const offline of [false,true]) test(offline?'local script build':'HTTP buil
     Object.assign(globalThis,env);
     await import('../src/browser.mjs');
   }
-  assert.equal(button.disabled,false);
+  assert.equal(play.disabled,false);
+  assert.equal(play.textContent,'Play');
+  assert.ok(load.hidden && fresh.hidden);
   assert.deepEqual(requests.filter(file=>file.startsWith('scenes/')).sort(),
     ['scenes/80/audio/804001.ogg','scenes/80/background.png']);
-  handlers.click();
+  play.click();
   async function advance(ticks) {
     for(let i=0;i<ticks;i++) {
       now+=82;
@@ -71,7 +84,7 @@ for (const offline of [false,true]) test(offline?'local script build':'HTTP buil
   // Letterboxing on a wide desktop, then on a portrait phone.
   box={left:320,top:0,width:1280,height:960};
   await advance(60);
-  assert.equal(canvas.hidden,false);
+  assert.equal(stage.hidden,false);
   assert.ok(new Set(new Uint32Array(lastFrame.buffer)).size>32);
   for(let i=0;i<6;i++) {
     press(330,225,'mouse');
@@ -87,4 +100,33 @@ for (const offline of [false,true]) test(offline?'local script build':'HTTP buil
   press(236,261,'touch');
   await advance(80);
   assert.ok(requests.includes('scenes/96/background.png'),'Second tap opens Save Game');
+  press(81,141,'touch');
+  await advance(75);
+  const slot=saved.get('beanstalk.Game0');
+  assert.ok(slot);
+  assert.equal(JSON.parse(saved.get('beanstalk.autosave')).room,3);
+
+  function leave() {
+    exit.onclick();
+    now+=82;
+    raf(now);
+    assert.ok(!launcher.hidden && stage.hidden);
+    assert.equal(play.textContent,'Continue');
+    assert.ok(!load.hidden && !fresh.hidden);
+  }
+  leave();
+  play.click();
+  await advance(150);
+  assert.ok(!stage.hidden && launcher.hidden);
+  save.onclick();
+  await advance(100);
+  assert.equal(saved.get('beanstalk.Game0'),slot);
+  leave();
+  load.click();
+  await advance(90);
+  assert.ok(requests.includes('scenes/95/background.png'));
+  press(81,141,'touch');
+  await advance(150);
+  assert.equal(JSON.parse(saved.get('beanstalk.autosave')).room,3);
+  assert.equal(saved.get('beanstalk.Game0'),slot);
 });

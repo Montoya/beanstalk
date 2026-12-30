@@ -42,13 +42,21 @@ export class GameAudio {
       const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Audio) return;
       this.context = new Audio();
+      this.master = this.context.createGain();
+      this.master.connect(this.context.destination);
+      this.master.gain.value = this.muted ? 0 : 1;
       this.output = this.context.createGain();
-      this.output.connect(this.context.destination);
+      this.output.connect(this.master);
       this.applyVolume();
       for (const voice of this.voices.values()) this.startSource(voice);
       if (this.cd) this.startCD();
     }
     if (this.context.state !== 'running') return this.context.resume();
+  }
+
+  setMuted(muted) {
+    this.muted = muted;
+    if (this.master) this.master.gain.value = muted ? 0 : 1;
   }
 
   duration(id) {
@@ -127,7 +135,7 @@ export class GameAudio {
     if (offset >= to) return;
     const source = this.context.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.context.destination);
+    source.connect(this.master);
     source.onended = () => source.disconnect();
     this.cd.source = source;
     source.start(0, offset, to - offset);

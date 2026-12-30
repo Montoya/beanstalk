@@ -1,3 +1,5 @@
+import { installMenu, fullscreenControls } from './menu.mjs';
+import { hasManualSave, readAutosave } from './progress.mjs';
 import { Assets, fetchBytes, parseJSON, unpackMemory } from './assets.mjs';
 import { decodeOpus } from './audio.mjs';
 import { Game } from './game.mjs';
@@ -14,12 +16,59 @@ const frame=ctx.createImageData(640,480);
 const pixels=new Uint32Array(frame.data.buffer);
 const input=[];
 let game, last, elapsed, loading=false;
-let storage;
+const stage=document.querySelector('#stage');
+const bar=document.querySelector('#menubar');
+const play=document.querySelector('#play');
+const load=document.querySelector('#load');
+const newButton=document.querySelector('#new');
+const confirmNew=document.querySelector('#confirm');
+const sound=document.querySelector('[data-command="sound"]');
+const statusLine=document.querySelector('#save-status');
+const notice=document.querySelector('#storage-notice');
+let menuOpen=false, pendingCommand, statusTimer;
+function announce(text) {
+  clearTimeout(statusTimer);
+  statusLine.textContent=text;
+  statusTimer=setTimeout(()=>{statusLine.textContent='';},2800);
+}
+const fullscreen=fullscreenControls(stage,bar,()=>announce('Fullscreen unavailable'));
+
+// Keep saves available from the launcher even if storage is blocked or full.
+const session=new Map();
+let persistent;
+function sessionOnly() {
+  persistent=null;
+  notice.hidden=false;
+  announce('Session only');
+}
 try {
-  localStorage.setItem('beanstalk.probe','1');
-  localStorage.removeItem('beanstalk.probe');
-  storage=localStorage;
-} catch { /* Use the session's in-memory registry if storage is unavailable. */ }
+  persistent=localStorage;
+  persistent.setItem('beanstalk.probe','1');
+  persistent.removeItem('beanstalk.probe');
+} catch { sessionOnly(); }
+const storage={
+  getItem(key) {
+    if(persistent) {
+      try {
+        const value=persistent.getItem(key);
+        session.set(key,value);
+        return value;
+      } catch { sessionOnly(); }
+    }
+    return session.get(key)??null;
+  },
+  setItem(key,value) {
+    session.set(key,value);
+    try { persistent?.setItem(key,value); } catch { sessionOnly(); }
+    if(key==='beanstalk.autosave') announce(persistent?'Autosaved':'Session only');
+  },
+  removeItem(key) {
+    session.delete(key);
+    try { persistent?.removeItem(key); } catch { sessionOnly(); }
+  }
+};
+let muted=storage.getItem('beanstalk.muted')==='true';
+sound.setAttribute('aria-checked',String(!muted));
 
 function paint() {
   game.display.draw(pixels);
@@ -37,7 +86,7 @@ function syncClock() {
   last=performance.now();
   const audio=game?.audio.context;
   if(!audio) return;
-  if(document.hidden || loading) audio.suspend();
+  if(document.hidden || loading || menuOpen) audio.suspend();
   else audio.resume();
 }
 document.addEventListener('visibilitychange',syncClock);
@@ -67,10 +116,16 @@ function dispatch(call) {
 }
 function update(now) {
   try {
-    if(!document.hidden) {
+    if(!document.hidden && !menuOpen) {
       elapsed+=Math.max(0,now-last);
       let dirty=false;
-      while(input.length) {
+      if(pendingCommand) {
+        const command=pendingCommand;
+        pendingCommand=null;
+        if(!dispatch(command==='exit'?game.open(-100):game.openOptions(Number(command)))) return;
+        dirty=true;
+      }
+      while(input.length && !game.ended) {
         if(!dispatch(game.pointer(...input.shift()))) return;
         dirty=true;
       }
@@ -82,8 +137,7 @@ function update(now) {
       if(game.ended) {
         game.audio.context?.close();
         game=null;
-        canvas.hidden=true;
-        launch.hidden=false;
+        showLauncher();
         return;
       }
       if(dirty) paint();
@@ -93,7 +147,7 @@ function update(now) {
   } catch(e) { fail(e); }
 }
 function pointer(e) {
-  if(!e.isPrimary || loading || !game) return;
+  if(!e.isPrimary || loading || menuOpen || pendingCommand || !game) return;
   e.preventDefault();
   const box=canvas.getBoundingClientRect();
   const x=Math.floor((e.clientX-box.left)*640/box.width);
@@ -109,19 +163,71 @@ canvas.addEventListener('pointermove',pointer);
 canvas.addEventListener('pointerdown',pointer);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
-await Promise.all([...assets.entrance(0)].map(file=>assets.load(file)));
-launch.querySelector('span').textContent='Play';
-launch.disabled=false;
-launch.addEventListener('click',()=>{
+function showLauncher() {
+  const checkpoint=readAutosave(storage);
+  play.textContent=checkpoint?'Continue':'Play';
+  play.disabled=false;
+  newButton.hidden=!checkpoint;
+  load.hidden=!hasManualSave(storage);
+  stage.hidden=true;
+  launch.hidden=false;
+  fullscreen.leave();
+  play.focus({preventScroll:true});
+}
+
+function start(mode) {
   try {
     game=new Game({engine,script,assets,storage});
+    game.audio.setMuted(muted);
     game.audio.unlock();
     input.length=0;
     elapsed=0;
     last=performance.now();
     launch.hidden=true;
-    canvas.hidden=false;
+    stage.hidden=false;
+    canvas.focus({preventScroll:true});
     ctx.fillRect(0,0,640,480);
-    if(dispatch(game.open())) requestAnimationFrame(update);
+    const action=mode==='continue'?game.continueGame():game.open(mode==='load'?95:0);
+    if(dispatch(action)) requestAnimationFrame(update);
   } catch(e) { fail(e); }
+}
+
+function enabled(command) {
+  if(command==='fullscreen') return fullscreen.supported;
+  if(command==='sound') return true;
+  if(loading) return false;
+  if(command==='exit') return true;
+  return game.canOpenOptions && game.scene!==Number(command);
+}
+function menuCommand(command) {
+  if(command==='fullscreen') return fullscreen.enter();
+  if(command==='sound') {
+    muted=!muted;
+    game.audio.setMuted(muted);
+    sound.setAttribute('aria-checked',String(!muted));
+    storage.setItem('beanstalk.muted',String(muted));
+    return;
+  }
+  // Run scene changes on the next animation frame. Only the normal loop
+  // should drive a generator that might suspend while fetching an asset.
+  input.length=0;
+  pendingCommand=command;
+}
+installMenu(bar,canvas,enabled,menuCommand,open=>{
+  menuOpen=open;
+  syncClock();
 });
+play.addEventListener('click',()=>start(readAutosave(storage)?'continue':'play'));
+load.addEventListener('click',()=>start('load'));
+newButton.addEventListener('click',()=>{
+  confirmNew.returnValue='';
+  confirmNew.showModal();
+});
+confirmNew.addEventListener('close',()=>{
+  if(confirmNew.returnValue==='start') start('play');
+});
+window.addEventListener('storage',e=>{
+  if(!game && !launch.hidden && !play.disabled) showLauncher();
+});
+await Promise.all([...assets.entrance(0)].map(file=>assets.load(file)));
+showLauncher();

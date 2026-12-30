@@ -5,29 +5,104 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Tiny Toon Adventures • Buster and the Beanstalk</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="favicon.ico">
 <style>
-  * { box-sizing: border-box }
-  html,body { margin:0; width:100%; height:100%; background:#000; overflow:hidden; }
-  body { display:grid; place-items:center; color:white; font:16px Arial,sans-serif; user-select:none; -webkit-user-select:none; }
-  canvas { width:min(100vw,133.333333vh); height:min(75vw,100vh); width:min(100vw,133.333333dvh); height:min(75vw,100dvh); touch-action:none; image-rendering:pixelated; }
-  button { cursor:pointer; font:inherit; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
-  #launcher { background:#c0c0c0; padding:6px 6px 12px; border:2px outset white; display:grid; justify-items:center; gap:12px; }
-  #launcher img { width:min(82vw,55vh,460px); width:min(82vw,55dvh,460px); height:auto; image-rendering:pixelated; display:block; outline:1px solid #808080; }
-  #launcher span { color:black; min-width:38%; display:block; padding:6px 24px; background:#c0c0c0; border:2px outset #eee; box-shadow:1px 1px #000; }
-  #launcher:active span { border-style:inset; box-shadow:none; }
-  #launcher:focus-visible span { outline:1px dotted black; outline-offset:-5px; }
-  #launcher:disabled { cursor:wait; }
-  [hidden] { display:none !important; }
-  #error { position:fixed; bottom:1rem; padding:.6rem 1rem; background:#151515; max-width:94%; }
+  * { box-sizing:border-box }
+  html,body { margin:0; width:100%; height:100%; background:black; overflow:hidden }
+  body { display:grid; place-items:center; font:16px Tahoma,Arial,sans-serif; user-select:none; -webkit-user-select:none }
+  [hidden] { display:none !important }
+  button { color:inherit; font:inherit; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent }
+  button:focus-visible { outline:1px dotted; outline-offset:-4px }
+  .window { padding:.35em; background:#c0c0c0; border:1px solid; border-color:white #222 #222 white; box-shadow:inset 1px 1px #ddd,inset -1px -1px gray; text-align:center }
+  .title { display:flex; align-items:center; gap:.36em; padding:.2em .35em; color:white; background:#000080; font-weight:bold; text-align:left }
+  .title img { width:1.25em; image-rendering:pixelated }
+  #launcher { font-size:clamp(13px,min(4vw,2.25dvh),20px); max-width:100vw }
+  .cover { display:block; margin:.4em auto 0; border:2px inset white; max-width:100%; width:auto; height:min(107vw,72dvh); image-rendering:pixelated }
+  .buttons { display:flex; justify-content:center; gap:.55em; padding:.65em .3em .25em }
+  .window button { border:2px solid; border-color:white #222 #222 white; box-shadow:inset -1px -1px gray; background:#c0c0c0; min-width:6em; padding:.36em .54em }
+  .window button.primary { outline:1px solid black }
+  .window button.primary:focus-visible { outline:1px dotted black }
+  .window button:active { border-color:#222 white white #222 }
+  .window button:disabled { color:#666; cursor:wait }
+  #launcher output { display:block; font-size:.85em; margin-top:.5em }
+  dialog { max-width:min(23em,94vw) }
+  dialog::backdrop { background:#0005 }
+  dialog p { margin:1em 1.2em .55em; text-align:left; line-height:1.4 }
+  #stage {
+    --bar:clamp(28px,min(3.125vw,4dvh),48px);
+    position:relative; width:min(100vw,calc((100dvh - var(--bar)) * 4 / 3));
+  }
+  canvas { display:block; width:100%; aspect-ratio:4/3; touch-action:none; image-rendering:pixelated; outline:none }
+  #stage.fullscreen { width:100%; height:100%; display:grid; place-items:center; background:black }
+  #stage.fullscreen canvas { width:min(100vw,133.333333dvh); height:min(75vw,100dvh) }
+  #menubar { position:relative; display:flex; align-items:stretch; height:var(--bar); font-size:clamp(14px,min(1.8vw,2.3dvh),26px); background:#c0c0c0; white-space:nowrap }
+  #menubar button { border:0; border-radius:0; background:transparent; padding:0 .66em; text-align:left }
+  #menubar button:disabled { cursor:default; color:gray; text-shadow:1px 1px white }
+  #menubar button[aria-expanded=true], #menubar [role=menu] button:focus { background:navy; color:white }
+  @media (hover:hover) { #menubar button:enabled:hover { background:navy; color:white } }
+  [role=menu] { z-index:2; position:absolute; top:100%; background:#c0c0c0; border:1px solid; border-color:white #111 #111 white; box-shadow:inset -1px -1px gray,2px 2px #0005; padding:2px; min-width:12em; max-height:calc(100dvh - var(--bar)); overflow:auto }
+  #menubar [role=menu] button { width:100%; display:block; padding:.25em 1.4em .25em 1.75em; position:relative }
+  #menubar [aria-checked=true]::before { content:"✓"; position:absolute; left:.45em; font-weight:bold }
+  #menubar hr { border:0; border-top:1px solid gray; border-bottom:1px solid white; margin:.23em .1em }
+  #save-status { margin-left:auto; align-self:center; padding:0 .65em; font-size:.9em; color:#333 }
+  @media (pointer:coarse) {
+    #stage { --bar:clamp(36px,5dvh,48px) }
+    #menubar [role=menu] button,.window button { min-height:40px }
+  }
+  @media (max-height:440px) { .cover { height:min(80vw,calc(100dvh - 110px)) } }
+  @media (max-width:340px) { .window button { min-width:0 } }
+  #error { position:fixed; bottom:1rem; padding:.6rem 1rem; color:white; background:#151515; max-width:94%; z-index:3 }
 </style>
 </head>
 <body>
-<button id="launcher" disabled aria-label="Play Buster and the Beanstalk">
-  <img src="game/cover.png" alt="Tiny Toon Adventures • Buster and the Beanstalk" draggable="false">
-  <span>Loading…</span>
-</button>
-<canvas width="640" height="480" hidden aria-label="Buster and the Beanstalk"></canvas>
+<section class="window" id="launcher" aria-label="Buster and the Beanstalk">
+  <div class="title"><img alt="" src="favicon.ico">Buster and the Beanstalk</div>
+  <img class="cover" src="game/cover.png" alt="Tiny Toon Adventures • Buster and the Beanstalk" draggable="false">
+  <div class="buttons">
+    <button id="play" class="primary" disabled>Loading…</button>
+    <button id="new" hidden>New Game</button>
+    <button id="load" hidden>Load Game</button>
+  </div>
+  <output id="storage-notice" hidden>Saves last only in this tab.</output>
+</section>
+<dialog class="window" id="confirm" aria-labelledby="confirm-title">
+  <div class="title" id="confirm-title">New Game</div>
+  <p>Start over and replace your autosave? Your manual saves will stay available.</p>
+  <form class="buttons" method="dialog">
+    <button value="cancel" autofocus>Cancel</button>
+    <button value="start">New Game</button>
+  </form>
+</dialog>
+<main id="stage" hidden>
+  <div id="menubar" role="menubar" aria-label="Game menu">
+    <button role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="file-menu"><u>F</u>ile</button>
+    <div id="file-menu" role="menu" aria-label="File" hidden>
+      <button role="menuitem" data-command="91"><u>N</u>ew Game…</button>
+      <hr>
+      <button role="menuitem" data-command="96"><u>S</u>ave Game…</button>
+      <button role="menuitem" data-command="95"><u>L</u>oad Game…</button>
+      <hr>
+      <button role="menuitem" data-command="exit">E<u>x</u>it to Launcher</button>
+    </div>
+    <button role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="options-menu"><u>O</u>ptions</button>
+    <div id="options-menu" role="menu" aria-label="Options" hidden>
+      <button role="menuitem" data-command="99"><u>O</u>ptions Menu</button>
+      <button role="menuitem" data-command="97">Game <u>L</u>evel…</button>
+      <hr>
+      <button role="menuitemcheckbox" aria-checked="true" data-command="sound"><u>S</u>ound</button>
+    </div>
+    <button role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="view-menu"><u>V</u>iew</button>
+    <div id="view-menu" role="menu" aria-label="View" hidden>
+      <button role="menuitem" data-command="fullscreen"><u>E</u>nter Fullscreen</button>
+    </div>
+    <button role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="help-menu"><u>H</u>elp</button>
+    <div id="help-menu" role="menu" aria-label="Help" hidden>
+      <button role="menuitem" data-command="94"><u>I</u>nstructions…</button>
+    </div>
+    <output id="save-status"></output>
+  </div>
+  <canvas width="640" height="480" tabindex="0" aria-label="Buster and the Beanstalk"></canvas>
+</main>
 <div id="error" role="alert" hidden></div>
 <script>
   async function boot() {

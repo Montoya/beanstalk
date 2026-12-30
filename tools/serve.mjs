@@ -4,13 +4,13 @@ import {extname} from 'node:path';
 
 if (!existsSync('game/manifest.json')) await import('./build.mjs');
 const types={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8',
-  '.json':'application/json','.png':'image/png','.ogg':'audio/ogg'};
+  '.json':'application/json','.png':'image/png','.ico':'image/x-icon','.ogg':'audio/ogg'};
 const port=Number(process.env.PORT || 8196);
 createServer((req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   const file=path==='/'?'index.html':path.slice(1);
   // Serve only the static game. The source image and Git directory stay private.
-  if(!/^(index\.html|src\/[\w-]+\.mjs|game\/(?:[\w-]+\/)*[\w-]+\.(?:mjs|json|png|ogg))$/.test(file) ||
+  if(!/^(index\.html|favicon\.ico|src\/[\w-]+\.mjs|game\/(?:[\w-]+\/)*[\w-]+\.(?:mjs|json|png|ogg))$/.test(file) ||
       !existsSync(file)) {
     res.writeHead(404).end();
     return;
